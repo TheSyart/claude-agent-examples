@@ -82,7 +82,7 @@ skills/                    skill 演示资源，供 step06+ 读取
 memory/                    memory 演示存储，供 step07+ 读取/写入
 templates/                 USER.md 与 compact_prompt.md 等记忆模板
 mcp_servers.json           step11 MCP server 配置，默认使用 .venv/bin/python
-ppt/                       第一期至第十期 HTML 课件，配图位于 ppt/assets/
+ppt/                       系列 HTML 课件，配图位于 ppt/assets/
 bilibili-transcripts/      前七期视频的带时间戳纠错转写稿
 assets/readme/             README 封面、二维码和图片资源
 ```
@@ -91,7 +91,7 @@ assets/readme/             README 封面、二维码和图片资源
 
 ## 教学主线
 
-教学主线包括基础代码实现和 Computer Use 原理与实战，下表按学习顺序编号。
+教学主线从基础代码实现延伸到 Emperor Agent 的 Computer Use 和群聊协作。下表按学习顺序编号。
 
 `build-agent-example/code/step01` 到 `step12` 采用严格累积写法：后一步保留前一步的全部核心代码和能力，只在此基础上新增一个主题能力。也就是说，`step11 = step10 + MCP`，`step12 = step11 + Hooks`。
 
@@ -112,6 +112,7 @@ assets/readme/             README 封面、二维码和图片资源
 | 11 | [step11_mcp.py](build-agent-example/code/step11_mcp.py) | [doc](build-agent-example/doc/step11_mcp.md) | MCP | 外部工具服务器 + stdio transport |
 | 12 | [step12_hooks.py](build-agent-example/code/step12_hooks.py) | [doc](build-agent-example/doc/step12_hooks.md) | Hooks | Before/After 拦截、改写、审计 |
 | 13 | [Emperor Agent 实战](https://github.com/TheSyart/emperor-agent)（本仓库无独立示例代码） | [课件](ppt/第十期-ComputerUse.html) | Computer Use | 浏览器控制、桌面控制；观察 → 定位与判断 → 执行 → 再观察 |
+| 14 | [Emperor Agent 实战](https://github.com/TheSyart/emperor-agent) | [课件](ppt/第十二期-群聊多Agent协作.html) | 群聊协作 | 长期角色、MCP / Skill / 记忆、点名与统筹、按依赖交付 |
 | 附录 | [sp_mcp-skill-tool.py](build-agent-example/code/sp_mcp-skill-tool.py) | [doc](build-agent-example/doc/sp_mcp-skill-tool.md) | MCP × Skill × Tool | MCP 接单、Skill 加载 SOP、Tool 执行 |
 
 ## 记忆资源
@@ -148,6 +149,12 @@ step07 以后会读取并写入这些文件：
 - [第八期：Hooks 生命周期](ppt/第八期-hooks生命周期.html)
 - [第九期：目标驱动 Agent](ppt/第九期-目标驱动agent.html)
 - [第十期：Computer Use](ppt/第十期-ComputerUse.html)（仅课件，无示例代码）
+
+- [第十二期 · 当 Agent 成了群友](ppt/第十二期-群聊多Agent协作.html)（从 @ 点名到多人交付）
+
+  承接上一期的内外部子智能体调度。这一期把常做的工作交给长期角色，为研究员接入 MCP、配置核查 Skill，再用记忆保留交付偏好。以 AI 编程工具周报为例，同一位研究员可以单聊，也可以加入群聊。Emperor 统筹分工，两份清单齐备后进入写作和复核，核查稿回到群里供成员点名追问。课件同时解释了这种交互与 Grok Bot 的相似之处，以及群聊消息和任务推进各自承担的职责。
+
+  课件对应本期成片，含讲者备注和对应时间点。下载 HTML 即可离线打开。
 
 ## 视频转写稿
 

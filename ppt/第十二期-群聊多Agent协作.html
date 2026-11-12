@@ -1,0 +1,620 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="从零实现 Agent 第十二期课件。通过 AI 编程工具周报，理解长期角色、群聊分工、交付依赖与出处追溯。">
+<title>第十二期《当 Agent 成了群友》｜从零实现 Agent</title>
+<style>
+:root {
+  color-scheme: dark;
+  --canvas: #1b1a18;
+  --outside: #12110f;
+  --panel: #24221e;
+  --panel-strong: #2d2820;
+  --stroke: #51493c;
+  --rule: #3e392f;
+  --ink: #f3eee5;
+  --soft: #d6cabc;
+  --dim: #b4a898;
+  --gold: #e6c68d;
+  --gold-deep: #906c40;
+  --ink-dark: #241b11;
+  --ui: "Instrument Sans", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  --mono: "IBM Plex Mono", "SF Mono", "Menlo", "Consolas", "PingFang SC", monospace;
+  font-family: var(--ui);
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; width: 100%; height: 100%; background: var(--outside); color: var(--ink); }
+body { overflow: hidden; display: grid; grid-template: minmax(0, 1fr) 62px / minmax(0, 1fr); }
+p, h1, h2, h3, figure, blockquote, ol { margin: 0; }
+button { font: inherit; cursor: pointer; }
+button:focus-visible, a:focus-visible, select:focus-visible { outline: 3px solid var(--gold); outline-offset: 4px; }
+.stage { min-width: 0; min-height: 0; display: grid; place-items: center; overflow: hidden; touch-action: pan-y; }
+.viewport { position: relative; overflow: hidden; }
+.deck { position: absolute; top: 0; left: 0; width: 1920px; height: 1080px; transform-origin: top left; }
+.slide { display: none; position: absolute; inset: 0; width: 1920px; height: 1080px; overflow: hidden; padding: 63px 106px 58px; background: var(--canvas); }
+.slide.active { display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto; gap: 24px; }
+.slide::before { position: absolute; inset: 0 0 auto; content: ""; height: 5px; background: var(--gold-deep); }
+.slide::after { position: absolute; bottom: 24px; right: 27px; width: 12px; height: 12px; border-right: 2px solid var(--gold-deep); border-bottom: 2px solid var(--gold-deep); content: ""; }
+.eyebrow { display: flex; align-items: center; justify-content: space-between; gap: 32px; font-size: 25px; letter-spacing: .04em; color: var(--dim); }
+.eyebrow time, .eyebrow .appendix { font-family: var(--mono); color: var(--gold); }
+.eyebrow time::before { content: "成片 "; }
+.eyebrow strong { color: var(--gold); font-weight: 620; }
+.headline { min-height: 127px; }
+h2 { font-size: 81px; line-height: 1.13; letter-spacing: -.045em; font-weight: 740; }
+.lead { margin-top: 17px; font-size: 32px; line-height: 1.45; color: var(--soft); text-wrap: pretty; }
+.body { display: grid; align-content: center; min-width: 0; min-height: 0; }
+.footer { display: flex; justify-content: space-between; align-items: center; gap: 30px; border-top: 1px solid var(--rule); padding-top: 24px; color: var(--dim); font-size: 24px; line-height: 1.35; }
+.footer .number { flex-shrink: 0; font-family: var(--mono); color: var(--gold); font-size: 23px; }
+.gold { color: var(--gold); }
+.label { color: var(--gold); font-size: 26px; font-weight: 650; letter-spacing: .07em; }
+.mono, code { font-family: var(--mono); }
+.panel { border: 1px solid var(--stroke); border-radius: 15px; background: var(--panel); padding: 33px 40px; min-width: 0; }
+.panel.gold-panel { border-color: var(--gold-deep); background: var(--panel-strong); }
+.panel h3 { margin: 10px 0 13px; font-size: 52px; line-height: 1.12; letter-spacing: -.032em; font-weight: 720; }
+.panel p { color: var(--soft); font-size: 32px; line-height: 1.46; text-wrap: pretty; }
+.panel .mono { font-size: 29px; }
+.arrow { position: relative; align-self: center; height: 2px; width: calc(100% - 14px); justify-self: center; background: var(--gold-deep); }
+.arrow::after { position: absolute; right: 0; top: -6px; width: 13px; height: 13px; border-top: 2px solid var(--gold); border-right: 2px solid var(--gold); transform: rotate(45deg); content: ""; }
+.flow { display: grid; grid-template-columns: minmax(0, 1fr) 92px minmax(0, 1fr) 92px minmax(0, 1fr); align-items: stretch; }
+.flow .panel { min-height: 240px; align-content: center; }
+.flow .panel h3 { font-size: 48px; }
+.flow .panel p { font-size: 29px; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 36px; }
+.two .panel { min-height: 285px; }
+.caption { margin-top: 31px; color: var(--dim); font-size: 27px; line-height: 1.4; }
+.action { align-self: start; justify-self: start; padding: 13px 26px; min-height: 54px; color: var(--gold); background: transparent; border: 1px solid var(--gold-deep); border-radius: 8px; font-size: 26px; font-weight: 640; }
+.action:hover, .action[aria-pressed="true"] { color: var(--ink-dark); background: var(--gold); border-color: var(--gold); }
+.cover.active { grid-template-rows: auto minmax(0, 1fr) auto; }
+.cover-body { display: grid; grid-template-columns: 1fr 625px; gap: 95px; align-items: center; }
+.cover h1 { font-size: 139px; letter-spacing: -.065em; line-height: 1.02; margin: 23px 0 40px; }
+.cover h1 span { display: block; color: var(--gold); }
+.cover .lead { max-width: 870px; font-size: 39px; }
+.cover-map { margin-left: 4px; display: grid; grid-template-columns: repeat(3, 1fr); column-gap: 14px; }
+.cover-map .hub { grid-column: 1 / -1; min-height: 126px; border-color: var(--gold-deep); background: var(--panel-strong); }
+.cover-map .panel { padding: 23px 25px; }
+.cover-map h3 { font-size: 39px; margin: 4px 0; }
+.cover-map .dispatch { grid-column: 1 / -1; height: 56px; position: relative; margin-inline: calc((100% - 28px) / 6); background: linear-gradient(var(--gold-deep), var(--gold-deep)) center 29px / 100% 1px no-repeat; }
+.dispatch::before, .dispatch::after, .dispatch span { position: absolute; bottom: 0; height: 27px; width: 1px; background: var(--gold-deep); content: ""; }
+.dispatch::before { left: 0; }
+.dispatch::after { right: 0; }
+.dispatch span { top: 0; left: 50%; height: 56px; }
+.cover-map .executor { display: grid; place-items: center; padding: 17px 8px; min-height: 86px; color: var(--ink); font-size: 26px; font-weight: 630; white-space: nowrap; }
+.cover-map .output { grid-column: 1 / -1; border-top: 1px solid var(--gold-deep); color: var(--gold); margin-top: 27px; padding-top: 20px; font-size: 30px; }
+.comparison { display: grid; grid-template-columns: minmax(0, 1fr) 127px minmax(0, 1fr); }
+.comparison .panel { min-height: 358px; display: grid; align-content: center; gap: 8px; }
+.comparison h3 { font-size: 61px; }
+.comparison .mini-rail { display: flex; align-items: center; gap: 15px; color: var(--dim); font-size: 27px; margin-top: 24px; }
+.mini-rail span { border-top: 1px solid var(--stroke); flex: 1; }
+.role-card { display: grid; grid-template-columns: .8fr 1.2fr; gap: 55px; align-items: center; min-height: 485px; }
+.role-id { border-right: 1px solid var(--stroke); align-self: stretch; display: grid; align-content: center; padding-right: 55px; }
+.role-id h3 { font-size: 96px; margin: 15px 0 22px; }
+.role-id p { font-size: 34px; }
+.role-detail { display: grid; gap: 25px; }
+.role-detail > div { display: grid; grid-template-columns: 142px 1fr; gap: 26px; padding-bottom: 20px; border-bottom: 1px solid var(--rule); }
+.role-detail > div:last-child { border-bottom: none; padding-bottom: 0; }
+.role-detail p { font-size: 31px; }
+.method .panel { min-height: 395px; display: grid; align-content: center; }
+.method .panel h3 { margin-top: 14px; font-size: 68px; }
+.method ol { padding-left: 1.35em; color: var(--soft); font-size: 31px; line-height: 1.7; }
+.method .footnote { margin-top: 13px; color: var(--gold); font-size: 25px; }
+.memory .panel { min-height: 310px; }
+.memory .panel h3 { font-size: 43px; }
+.memory .panel p { font-size: 30px; }
+.memory .pull { padding: 21px 30px; border-left: 4px solid var(--gold-deep); margin-top: 35px; color: var(--gold); font-size: 32px; }
+.exchange { display: grid; grid-template-columns: minmax(0, 1fr) 122px minmax(0, 1.03fr); }
+.exchange .panel { display: grid; align-content: center; min-height: 322px; }
+.exchange .panel h3 { font-size: 49px; }
+.exchange .panel p { margin-top: 12px; }
+.identity { display: grid; grid-template-columns: 405px 85px 1fr; align-items: center; gap: 26px; }
+.identity > .panel { min-height: 273px; display: grid; align-content: center; }
+.identity .joined { display: grid; gap: 23px; }
+.joined .panel { padding: 23px 31px; }
+.joined .panel h3 { font-size: 42px; margin: 4px 0 8px; }
+.joined .panel p { font-size: 29px; }
+.brief { padding: 22px 28px; border-left: 4px solid var(--gold-deep); color: var(--ink); background: var(--panel); font-size: 30px; line-height: 1.46; margin-bottom: 29px; }
+.brief strong { color: var(--gold); margin-right: 18px; }
+.assignment { display: grid; grid-template-columns: 475px 110px 1fr; align-items: center; }
+.assignment .coordinator { min-height: 299px; display: grid; align-content: center; }
+.assignment .branches { display: grid; gap: 15px; }
+.assignment .branches .panel { padding: 22px 27px; display: grid; grid-template-columns: 200px 1fr; align-items: center; gap: 12px; }
+.assignment .branches h3 { font-size: 40px; margin: 0; }
+.assignment .branches p { font-size: 29px; }
+.branch-link { position: relative; width: 84px; height: 160px; justify-self: center; border: 2px solid var(--gold-deep); border-left: 0; border-right: 0; }
+.branch-link::before { content: ""; position: absolute; top: 0; bottom: 0; left: 44%; width: 2px; background: var(--gold-deep); }
+.branch-link::after { content: ""; position: absolute; top: 50%; width: 44%; height: 2px; background: var(--gold-deep); }
+.dependencies { display: grid; grid-template-columns: 1.05fr .95fr; gap: 45px; }
+.dialogue { display: grid; gap: 19px; align-content: center; }
+.line { border-bottom: 1px solid var(--rule); padding: 10px 0 22px; }
+.line p { color: var(--ink); font-size: 38px; margin-top: 8px; line-height: 1.2; }
+.dialogue .caption { margin-top: 0; }
+.gate { display: grid; grid-template-rows: auto 1fr; gap: 22px; min-height: 433px; }
+.gate-controls { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.gate-controls .action { justify-self: stretch; font-size: 25px; padding-inline: 13px; }
+.gate-state { align-self: center; display: grid; grid-template-columns: 220px 1fr; gap: 27px; align-items: center; }
+.gate-count { color: var(--gold); font-family: var(--mono); font-size: 90px; font-weight: 640; white-space: nowrap; letter-spacing: -.08em; }
+.gate-state h3 { font-size: 38px; margin: 0 0 12px; }
+.gate-state p { font-size: 26px; }
+.deliver .flow .panel { min-height: 288px; }
+.deliver .actions, .trace .actions { display: flex; align-items: center; gap: 27px; margin-top: 36px; }
+.deliver .actions p, .trace .actions p { color: var(--dim); font-size: 27px; }
+.trace .quote { padding: 0 0 26px; color: var(--ink); font-size: 45px; line-height: 1.25; }
+.trace .flow .panel { min-height: 238px; }
+.summary { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 33px; }
+.summary .panel { min-height: 278px; }
+.summary .panel h3 { font-size: 63px; }
+.summary .panel p { font-size: 32px; }
+.summary-line { margin-top: 38px; border-top: 1px solid var(--gold-deep); padding-top: 22px; color: var(--gold); font-size: 34px; }
+.appendices .headline h2 { font-size: 73px; }
+.appendices .two .panel { min-height: 310px; }
+.appendices .flow .panel { min-height: 272px; }
+.appendices .technical { margin-top: 28px; font-family: var(--mono); color: var(--dim); font-size: 25px; }
+.nav { display: flex; align-items: center; justify-content: center; gap: 9px; padding: 0 12px; border-top: 1px solid var(--rule); background: var(--outside); }
+.nav button, .nav select, dialog button { color: var(--soft); border: 1px solid var(--stroke); background: var(--panel); border-radius: 7px; min-width: 44px; min-height: 44px; padding: 8px 12px; white-space: nowrap; }
+.nav button:hover:not(:disabled), dialog button:hover { color: var(--gold); border-color: var(--gold-deep); }
+.nav button:disabled { opacity: .39; cursor: default; }
+.nav .arrow-control { padding-inline: 10px; font-size: 21px; line-height: 1; }
+.nav .count { min-width: 65px; text-align: center; color: var(--dim); font-family: var(--mono); font-size: 14px; }
+.nav .page-select { width: 96px; max-width: 27vw; font: 14px var(--ui); }
+.dots { display: flex; align-items: center; gap: 2px; }
+.nav .dot { width: 20px; min-width: 20px; padding: 0; border: 0; background: transparent; display: grid; place-items: center; }
+.dot::before { content: ""; width: 8px; height: 8px; border-radius: 10px; background: var(--stroke); }
+.dot[aria-current="step"]::before { width: 13px; background: var(--gold); }
+.dot:hover::before { background: var(--gold); }
+.progress { position: fixed; z-index: 1; inset: auto 0 61px; height: 2px; width: 100%; border: 0; appearance: none; display: block; background: transparent; }
+.progress::-webkit-progress-bar { background: transparent; }
+.progress::-webkit-progress-value { background: var(--gold-deep); }
+.progress::-moz-progress-bar { background: var(--gold-deep); }
+dialog { width: min(760px, calc(100vw - 28px)); max-height: min(86vh, 770px); overflow: auto; border: 1px solid var(--stroke); border-radius: 13px; background: var(--panel); color: var(--ink); padding: 27px; font-size: clamp(16px, 2vw, 20px); line-height: 1.65; }
+dialog::backdrop { background: rgb(0 0 0 / 74%); }
+dialog header { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 20px; }
+dialog h2 { font-size: clamp(20px, 3vw, 32px); letter-spacing: -.015em; overflow-wrap: anywhere; }
+dialog h3 { color: var(--gold); font-size: 1em; margin-top: 16px; }
+dialog p { margin: 8px 0; overflow-wrap: anywhere; }
+dialog p + p { margin-top: 15px; }
+dialog code { color: var(--gold); }
+dialog button { font-size: 15px; }
+.sr { position: absolute; overflow: hidden; clip-path: inset(50%); width: 1px; height: 1px; white-space: nowrap; }
+@media (max-width: 720px) { .dots { display: none; } }
+@media (max-width: 480px) {
+  .nav { gap: 3px; padding-inline: 4px; }
+  .nav button, .nav select { padding-inline: 6px; font-size: 13px; }
+  .nav .arrow-control { font-size: 20px; }
+  .nav .count { min-width: 47px; font-size: 12px; }
+  .nav .page-select { width: 59px; }
+}
+@media print {
+  html, body { height: auto; overflow: visible; display: block; }
+  body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  nav, dialog, .progress { display: none !important; }
+  .stage, .viewport, .deck { display: block !important; position: static !important; width: 1920px !important; height: auto !important; transform: none !important; overflow: visible !important; }
+  .slide { display: grid; position: relative; break-after: page; grid-template-rows: auto auto minmax(0, 1fr) auto; gap: 24px; }
+  .slide.cover { grid-template-rows: auto minmax(0, 1fr) auto; }
+  .slide:last-child { break-after: auto; }
+  @page { size: 1920px 1080px; margin: 0; }
+}
+</style>
+</head>
+<body>
+<div class="stage" id="stage"><div class="viewport" id="viewport"><main class="deck" id="deck" aria-label="第十二期课件">
+<section class="slide cover active" aria-labelledby="s1">
+  <div class="eyebrow"><strong>从零实现 Agent · 第十二期</strong><time datetime="PT0S">00:00.000</time></div>
+  <div class="cover-body">
+    <div><div class="label">Emperor Agent</div><h1 id="s1">当 Agent <span>成了群友</span></h1><p class="lead">从一次任务派发开始，看 Agent 怎样在群里协作完成一份周报。</p></div>
+    <figure class="cover-map" aria-label="上期回顾：Emperor 调度内部 Agent、Claude Code 和 Codex">
+      <div class="panel hub"><div class="label">上期 · Emperor 调度</div><h3>一项新任务</h3></div>
+      <div class="dispatch" aria-hidden="true"><span></span></div>
+      <div class="panel executor">内部 Agent</div>
+      <div class="panel executor">Claude Code</div>
+      <div class="panel executor">Codex</div>
+      <figcaption class="output">本期案例 · AI 编程工具周报</figcaption>
+    </figure>
+  </div>
+  <div class="footer"><span>可视化 Agent Team · AI 编程工具周报教学示例</span><span class="number">01 / 16</span></div>
+  <template class="notes"><p>本期使用一份 AI 编程工具周报串起长期角色、工具与方法、记忆、群聊分工、交接和追溯。</p><p>每页右上角为 v13 成片中的对应位置。附件内容和角色对白用于机制教学。</p></template>
+</section>
+<section class="slide" aria-labelledby="s2">
+  <div class="eyebrow"><strong>从零实现 Agent · 回顾上期</strong><time datetime="PT20.5S">00:20.500</time></div>
+  <header class="headline"><h2 id="s2">一次派发，怎样变成长期协作？</h2><p class="lead">上期把内部 Agent、Claude Code 和 Codex 接入统一的子智能体调度。</p></header>
+  <div class="body"><figure class="comparison" aria-label="从临时子智能体到长期角色">
+    <div class="panel"><div class="label">上期 · 按任务派发</div><h3>临时子智能体</h3><p>主 Agent 按需组合不同执行能力，任务完成后回收结果。</p><div class="mini-rail">派发<span></span>执行<span></span>回收</div></div>
+    <div class="arrow" aria-hidden="true"></div>
+    <div class="panel gold-panel"><div class="label">本期 · 把角色定下来</div><h3>长期联系人</h3><p>为反复出现的工作设岗位，配置工具、方法和记忆。</p><div class="mini-rail">设岗位<span></span>做同类工作<span></span>累积经验</div></div>
+  </figure></div>
+  <div class="footer"><span>长期协作从一份可反复验收的岗位职责开始。</span><span class="number">02 / 16</span></div>
+  <template class="notes"><p>成片开场先回顾上期的调度。00:20.500 转向临时子智能体的使用边界，00:35.966 开始提出专精、岗位、工具、记忆和可视化群聊。</p></template>
+</section>
+<section class="slide" aria-labelledby="s3">
+  <div class="eyebrow"><strong>长期角色 · 岗位</strong><time datetime="PT45.5S">00:45.500</time></div>
+  <header class="headline"><h2 id="s3">研究员的岗位，从交付倒推</h2><p class="lead">反复找他做什么，结果怎样验收？</p></header>
+  <div class="body"><div class="panel role-card">
+    <div class="role-id"><div class="label">岗位说明书</div><h3>研究员</h3><p>核对 AI 编程工具的官方更新</p></div>
+    <div class="role-detail">
+      <div><span class="label">职责</span><p>从线索查到官方公告、发布记录或原文。</p></div>
+      <div><span class="label">交付</span><p>一份可逐条核对的官方来源清单。</p></div>
+      <div><span class="label">验收</span><p>点击链接能找到原文，无法证实的条目标「待确认」。</p></div>
+    </div>
+  </div></div>
+  <div class="footer"><span>教学情境：从帖子看到一条更新，想找到它的官方出处。</span><span class="number">03 / 16</span></div>
+  <template class="notes"><p>00:56.500 起问两个岗位设计问题。01:13.766 引出研究员，01:18.366 开始定义来源清单的验收。</p><p>联系人的岗位数据包括身份、职责与交付、工作方法、知识、边界、能力与群聊习惯，见 Emperor 的 <code>docs/user/contacts-groups.md</code>。</p></template>
+</section>
+<section class="slide" aria-labelledby="s4">
+  <div class="eyebrow"><strong>长期角色 · 工具与方法</strong><time datetime="PT91.966S">01:31.966</time></div>
+  <header class="headline"><h2 id="s4">MCP 接工具，Skill 定核查步骤</h2><p class="lead">岗位确定以后，研究员需要可用的查找能力和可重复的方法。</p></header>
+  <div class="body"><div class="two method">
+    <div class="panel"><div class="label">工具入口</div><h3>MCP</h3><p>调用已配置的搜索或读取工具，找到官方更新记录。</p><p class="footnote">输入：帖子里的更新线索</p></div>
+    <div class="panel gold-panel"><div class="label">核查方法</div><h3>Skill</h3><ol><li>核对公告发布日期。</li><li>读原文，确认是否写明这项更新。</li><li>保留出处，缺证据就标「待确认」。</li></ol></div>
+  </div></div>
+  <div class="footer"><span>同一个问题，下次仍可沿着同一套核查步骤处理。</span><span class="number">04 / 16</span></div>
+  <template class="notes"><p>01:34.533 引出 MCP，01:40.533 引出核查 Skill。课件的 MCP 代表给这个岗位配置的具体工具入口。</p><p>联系人能力选择与运行时注入见 <code>packages/core/src/contacts/capabilities.ts</code>、<code>compile.ts</code> 和 <code>runtime.ts</code>。外部执行器的能力边界见附录 B。</p></template>
+</section>
+<section class="slide" aria-labelledby="s5">
+  <div class="eyebrow"><strong>长期角色 · 记忆</strong><time datetime="PT114.533S">01:54.533</time></div>
+  <header class="headline"><h2 id="s5">把这次追问，留给下次交付</h2><p class="lead">用户说「哪一天发的，算不算这周内的更新？」</p></header>
+  <div class="body"><div class="memory">
+    <figure class="flow" aria-label="从用户纠正到保存经验，再到下次答复">
+      <div class="panel"><div class="label">这次纠正</div><h3>需要发布日期</h3><p>有日期，才能判断是否落在周报范围内。</p></div>
+      <div class="arrow" aria-hidden="true"></div>
+      <div class="panel gold-panel"><div class="label">可复用经验</div><h3>出处附带日期</h3><p>找不到发布日期时写「待确认」。</p></div>
+      <div class="arrow" aria-hidden="true"></div>
+      <div class="panel"><div class="label">下次交付</div><h3>主动带上日期</h3><p>只问「出处在哪」，也给出已核对的日期。</p></div>
+    </figure>
+    <blockquote class="pull">示例更新 A · 官方发布记录 · 11 月 16 日</blockquote>
+  </div></div>
+  <div class="footer"><span>成片中的日期属于虚构教学条目。</span><span class="number">05 / 16</span></div>
+  <template class="notes"><p>02:02.933 引出记忆规则，02:15.700 起给出示例答案。11 月 16 日是成片里的教学日期。</p><p>工作经验需有依据并生效后才用于召回。联系人记忆关闭时，运行时也不会注入经验。见 <code>packages/core/src/contacts/memory.ts</code>、<code>runtime.ts</code>。</p></template>
+</section>
+<section class="slide" aria-labelledby="s6">
+  <div class="eyebrow"><strong>单聊 · 直接找研究员</strong><time datetime="PT153.633S">02:33.633</time></div>
+  <header class="headline"><h2 id="s6">查一条出处，单聊就够了</h2><p class="lead">用户直接把问题交给熟悉这份工作的联系人。</p></header>
+  <div class="body"><figure class="exchange" aria-label="用户提问，研究员给出官方记录和发布日期">
+    <div class="panel"><div class="label">用户</div><h3>示例更新 A 的<br>出处在哪？</h3></div>
+    <div class="arrow" aria-hidden="true"></div>
+    <div class="panel gold-panel"><div class="label">研究员</div><h3>官方发布记录</h3><p>发布日期：11 月 16 日</p></div>
+  </figure></div>
+  <div class="footer"><span>整份周报还需要查工具生态、写稿和核出处。</span><span class="number">06 / 16</span></div>
+  <template class="notes"><p>单聊回复在成片前面已经演示。02:33.633 回到单聊适用的范围，02:37.066 转向整份周报需要的额外工作。</p></template>
+</section>
+<section class="slide" aria-labelledby="s7">
+  <div class="eyebrow"><strong>群聊 · 角色进组</strong><time datetime="PT166.2S">02:46.200</time></div>
+  <header class="headline"><h2 id="s7">把同一位研究员拉进群</h2><p class="lead">查出处的岗位可以复用。周报的其他工作由调研员、写作者、编辑接上。</p></header>
+  <div class="body"><figure class="identity" aria-label="同一研究员可参加单聊与群聊">
+    <div class="panel gold-panel"><div class="label">同一联系人</div><h3>研究员</h3><p>沿用岗位、方法和可用经验。</p></div>
+    <div class="arrow" aria-hidden="true"></div>
+    <div class="joined">
+      <div class="panel"><div class="label">单聊</div><h3>用户 → 研究员</h3><p>核一条来源。</p></div>
+      <div class="panel"><div class="label">群聊</div><h3>Emperor ＋ 四位角色</h3><p>交整份周报，也能单独 <b>@ 研究员</b> 问一条出处。</p></div>
+    </div>
+  </figure></div>
+  <div class="footer"><span>角色身份跨场景复用，会话记录按场景保留。</span><span class="number">07 / 16</span></div>
+  <template class="notes"><p>02:44.800 的口播说「把同一位研究员拉进群」，02:46.200 是群聊章节的画面切点，02:50.000 起讲群里可以点名。</p><p>主群聊消息、成员本群执行详情和私人单聊分别有各自上下文。实现边界见附录 A。</p></template>
+</section>
+<section class="slide" aria-labelledby="s8">
+  <div class="eyebrow"><strong>群聊 · 并行分工</strong><time datetime="PT174.766S">02:54.766</time></div>
+  <header class="headline"><h2 id="s8">周报目标发到群里，两路先查</h2></header>
+  <div class="body">
+    <blockquote class="brief"><strong>用户</strong>整理最近 7 天 AI 编程工具的动态，交付一份核查稿和来源清单。</blockquote>
+    <figure class="assignment" aria-label="Emperor 将周报目标拆成两路独立查证">
+      <div class="panel gold-panel coordinator"><div class="label">统筹</div><h3>Emperor</h3><p>收到，我来安排。</p></div>
+      <div class="branch-link" aria-hidden="true"></div>
+      <div class="branches">
+        <div class="panel"><h3>研究员</h3><p>查官方更新 → 官方来源清单</p></div>
+        <div class="panel"><h3>调研员</h3><p>查工具生态 → 工具生态清单</p></div>
+      </div>
+    </figure>
+  </div>
+  <div class="footer"><span>两项工作可同时开始，各自交付出处和日期。</span><span class="number">08 / 16</span></div>
+  <template class="notes"><p>02:56.966 读周报需求，03:04.933 是 Emperor 接单回复，03:07.200 起拆成两路，03:12.167 起说明两人可同时开工。</p><p>源码中的就绪判断和并行调度见 <code>packages/core/src/groups/task-board.ts</code> 和 <code>work-scheduler.ts</code>。</p></template>
+</section>
+<section class="slide" aria-labelledby="s9">
+  <div class="eyebrow"><strong>群聊 · 交接条件</strong><time datetime="PT196.9S">03:16.900</time></div>
+  <header class="headline"><h2 id="s9">第一份清单到了，写作继续等</h2><p class="lead">研究员先交官方来源清单，写作者需要两份材料才能成稿。</p></header>
+  <div class="body"><div class="dependencies">
+    <div class="dialogue">
+      <blockquote class="line"><div class="label">研究员 · 03:23.700</div><p>「写作者开工？」</p></blockquote>
+      <blockquote class="line"><div class="label">写作者 · 03:24.967</div><p>「等下另一份还没有到」</p></blockquote>
+      <p class="caption">调研员交第二份 → 资料 2/2 → 写作就绪</p>
+    </div>
+    <div class="panel gold-panel gate">
+      <div class="gate-controls" role="group" aria-label="切换清单交付状态">
+        <button class="action" type="button" data-gate="one" aria-controls="gate-one" aria-pressed="true">第一份已交</button>
+        <button class="action" type="button" data-gate="two" aria-controls="gate-two" aria-pressed="false">第二份也已交</button>
+      </div>
+      <div class="gate-state" id="gate-one" aria-live="polite"><span class="gate-count">1/2</span><div><h3>写作等待</h3><p>官方来源清单已到，工具生态清单仍在路上。</p></div></div>
+      <div class="gate-state" id="gate-two" aria-live="polite" hidden><span class="gate-count">2/2</span><div><h3>写作就绪</h3><p>调研员交付工具生态清单，两项输入均齐备。</p></div></div>
+    </div>
+  </div></div>
+  <div class="footer"><span>前置任务都完成后，写作才进入就绪状态。</span><span class="number">09 / 16</span></div>
+  <template class="notes"><p>03:20.400 起，研究员说「官方清单交了，出处和日期都在里面」。03:26.700 的画面为 2/2，03:27.250 已显示调研员的附件及写作任务就绪。1/2、2/2 表示教学案例里已收到几份资料。</p><p>Core 根据前置任务均为 <code>done</code>、任务处于队列且没有正在运行的实例计算是否就绪，见 <code>packages/core/src/groups/task-board.ts</code>。</p></template>
+</section>
+<section class="slide" aria-labelledby="s10">
+  <div class="eyebrow"><strong>群聊 · 成稿与交付</strong><time datetime="PT207.767S">03:27.767</time></div>
+  <header class="headline"><h2 id="s10">写作者成稿，编辑核出处</h2><p class="lead">两份清单在写作处汇合。编辑核完，在群里交回核查稿。</p></header>
+  <div class="body deliver">
+    <figure class="flow" aria-label="从两份清单成稿，经过编辑核查，在群里交付">
+      <div class="panel"><div class="label">写作者</div><h3>汇总初稿</h3><p>用官方来源清单和工具生态清单组织正文。</p></div>
+      <div class="arrow" aria-hidden="true"></div>
+      <div class="panel"><div class="label">编辑</div><h3>逐条核查</h3><p>核对结论、出处和日期，把依据挂回对应条目。</p></div>
+      <div class="arrow" aria-hidden="true"></div>
+      <div class="panel gold-panel"><div class="label">交回群里</div><h3>核查稿 ＋ 来源清单</h3><p>「核查稿交了，出处都在附件里。」</p></div>
+    </figure>
+    <div class="actions"><button type="button" class="action" data-open="report-dialog">查看教学附件</button><p>成片 03:35.233 · 编辑回报交稿</p></div>
+  </div>
+  <div class="footer"><span>正文随附件交付，群里保留关键交接。</span><span class="number">10 / 16</span></div>
+  <template class="notes"><p>03:27.767 写作者拿两份清单成稿，03:30.267 交编辑核出处，03:35.233 编辑开始回报。按钮打开一份离线文本示意。</p><p>公开成果在群里与正文一同使用，附件投影和版本处理见 <code>GroupArtifacts.vue</code> 与 Core 的 <code>work-scheduler.ts</code>。</p></template>
+</section>
+<section class="slide" aria-labelledby="s11">
+  <div class="eyebrow"><strong>群聊 · 点名追问</strong><time datetime="PT218S">03:38.000</time></div>
+  <header class="headline"><h2 id="s11">追问一条结论，沿着来源查回原文</h2><p class="lead">打开核查稿后，在原群里点名编辑继续问。</p></header>
+  <div class="body trace">
+    <blockquote class="quote"><span class="gold">@ 编辑</span>　报告第一条结论的出处在哪？</blockquote>
+    <figure class="flow" aria-label="核查稿第一条经附件来源 A 追溯到官方发布记录">
+      <div class="panel"><div class="label">核查稿</div><h3>第一条结论</h3><p>编辑定位到对应条目。</p></div>
+      <div class="arrow" aria-hidden="true"></div>
+      <div class="panel"><div class="label">来源清单</div><h3>附件 · 来源 A</h3><p>按来源编号找到原始依据。</p></div>
+      <div class="arrow" aria-hidden="true"></div>
+      <div class="panel gold-panel"><div class="label">研究员提交</div><h3>官方发布记录</h3><p>回到当时核查的原文。</p></div>
+    </figure>
+    <div class="actions"><button type="button" class="action" data-open="source-dialog">查看来源 A 示意</button><p>成片 03:40.167 · 用户点名编辑</p></div>
+  </div>
+  <div class="footer"><span>在群里找到结论，也能从同一条交付找到它的依据。</span><span class="number">11 / 16</span></div>
+  <template class="notes"><p>03:38.000 打开附件，03:40.167 起点名编辑，03:44.367 起指回来源 A。来源 A 是成片教学数据。</p></template>
+</section>
+<section class="slide" aria-labelledby="s12">
+  <div class="eyebrow"><strong>群聊 · Agent Team</strong><time datetime="PT229.367S">03:49.367</time></div>
+  <header class="headline"><h2 id="s12">下次有活，还能找这几位</h2><p class="lead">成片用 Grok Bot 类比群里点名接话的体验，并回到第六期的 Agent Team。</p></header>
+  <div class="body">
+    <figure class="summary" aria-label="长期角色的专精、沉淀与进化">
+      <div class="panel"><div class="label">角色</div><h3>专精</h3><p>岗位职责清楚，工具和方法服务同一类交付。</p></div>
+      <div class="panel"><div class="label">经验</div><h3>沉淀</h3><p>把有依据的纠正和有效方法留给下次。</p></div>
+      <div class="panel gold-panel"><div class="label">复用</div><h3>进化</h3><p>同一位角色能单独答疑，也能参与团队交付。</p></div>
+    </figure>
+    <div class="summary-line">一个问题找一位角色，一份周报交给团队。</div>
+  </div>
+  <div class="footer"><span>03:49.367 群聊体验类比 · 04:14.400 回到 Agent Team · 04:28.200 专精、沉淀、进化</span><span class="number">12 / 16</span></div>
+  <template class="notes"><p>03:49.367 开始总结群聊里点名、接话、交接的体验，03:52.233 提到 Grok Bot。成片约 04:40.033 结束。</p></template>
+</section>
+<section class="slide appendices" aria-labelledby="s13">
+  <div class="eyebrow"><strong>机制附录</strong><span class="appendix">A</span></div>
+  <header class="headline"><h2 id="s13">角色身份复用，会话各有上下文</h2><p class="lead">联系人保留自己的岗位配置和生效经验。</p></header>
+  <div class="body"><div class="two">
+    <div class="panel"><div class="label">联系人单聊</div><h3>一对一会话</h3><p>问研究员一条出处，使用该单聊的对话上下文。</p></div>
+    <div class="panel gold-panel"><div class="label">群内成员</div><h3>本群会话</h3><p>使用该群的工作上下文与群内记录。群内成果由宿主发布。</p></div>
+  </div><p class="technical">contacts/runtime.ts · groups/workspace.ts · GroupMemberActivity.vue</p></div>
+  <div class="footer"><span>本群执行详情入口对应成员在当前群里的活动。</span><span class="number">13 / 16</span></div>
+  <template class="notes"><p>技术附录以 2026-11-12 核对的 Emperor v030 本地工作树为依据，基线提交 <code>6f6c8cfd</code>，工作树含未提交开发改动。</p><p>联系人运行时见 <code>packages/core/src/contacts/runtime.ts</code>；群成员目录见 <code>packages/core/src/groups/workspace.ts</code>；本群执行详情见 <code>desktop/src/renderer/src/components/groups/GroupMemberActivity.vue</code>。</p></template>
+</section>
+<section class="slide appendices" aria-labelledby="s14">
+  <div class="eyebrow"><strong>机制附录</strong><span class="appendix">B</span></div>
+  <header class="headline"><h2 id="s14">能力由配置和运行时共同决定</h2><p class="lead">岗位说明、能力绑定、权限分别参与实际执行。</p></header>
+  <div class="body"><figure class="flow" aria-label="从岗位配置到绑定能力和运行权限">
+    <div class="panel"><div class="label">岗位</div><h3>职责与边界</h3><p>定义要做的事、交付条件及处理例外的方式。</p></div>
+    <div class="arrow" aria-hidden="true"></div>
+    <div class="panel"><div class="label">能力</div><h3>Skill 与 MCP</h3><p>由配置和可用性决定实际加载的能力。</p></div>
+    <div class="arrow" aria-hidden="true"></div>
+    <div class="panel gold-panel"><div class="label">运行</div><h3>按场景授权</h3><p>联系人权限受全局上限、会话及执行器约束。</p></div>
+  </figure><p class="technical">contacts/capabilities.ts · contacts/compile.ts · contacts/runtime.ts</p></div>
+  <div class="footer"><span>Claude Code、Codex 作为外部联系人时遵循各自的接入能力边界。</span><span class="number">14 / 16</span></div>
+  <template class="notes"><p>本期教学研究员是本地角色。内部联系人的工具、权限和 Skill/MCP 能力可从 <code>packages/core/src/contacts/</code> 核对。外部联系人绑工具的说明见 <code>docs/user/contacts-groups.md</code>。</p></template>
+</section>
+<section class="slide appendices" aria-labelledby="s15">
+  <div class="eyebrow"><strong>机制附录</strong><span class="appendix">C</span></div>
+  <header class="headline"><h2 id="s15">群里看交接，任务记录管就绪</h2><p class="lead">同一次交付可以从公开消息和内部执行记录核查。</p></header>
+  <div class="body"><div class="two">
+    <div class="panel"><div class="label">主群聊</div><h3>沟通与成果</h3><p>看谁发了什么、交回哪个附件，以及用户对哪条结论有疑问。</p></div>
+    <div class="panel gold-panel"><div class="label">任务与执行记录</div><h3>依赖与版本</h3><p>保存负责人、前置任务、执行实例与成果 revision，按任务状态判断后续工作能否开工。</p></div>
+  </div><p class="technical">groups/service.ts · groups/task-board.ts · groups/work-scheduler.ts</p></div>
+  <div class="footer"><span>重新派发时撤销旧执行权，成果随有效执行版本提交。</span><span class="number">15 / 16</span></div>
+  <template class="notes"><p><code>GroupService</code> 从群事件记录投影消息与任务。<code>taskReady</code> 检查前置依赖全部完成。执行中的文件由宿主发布，提交绑定成果 revision。源码路径位于 <code>packages/core/src/groups/</code>。</p></template>
+</section>
+<section class="slide appendices" aria-labelledby="s16">
+  <div class="eyebrow"><strong>机制附录</strong><span class="appendix">D</span></div>
+  <header class="headline"><h2 id="s16">已有群目标可以关联定时唤醒</h2><p class="lead">一次性周报之外，源码还有持久群目标与定时入口。</p></header>
+  <div class="body"><figure class="flow" aria-label="已有群目标到定时唤醒再到执行">
+    <div class="panel"><div class="label">已有目标</div><h3>GroupGoal</h3><p>记录目标及其状态。</p></div>
+    <div class="arrow" aria-hidden="true"></div>
+    <div class="panel"><div class="label">定时触发</div><h3>Scheduler</h3><p>定时动作使用指定群和目标作为执行对象。</p></div>
+    <div class="arrow" aria-hidden="true"></div>
+    <div class="panel gold-panel"><div class="label">本轮执行</div><h3>群目标运行</h3><p>更新相关任务与记录。</p></div>
+  </figure><p class="technical">groups/goals/service.ts · harness/host/scheduled-target.ts</p></div>
+  <div class="footer"><span>成片演示的是用户在群里主动发起的一次周报任务。</span><span class="number">16 / 16</span></div>
+  <template class="notes"><p>本页描述本地代码里已存在的目标和定时唤醒入口。可从 <code>packages/core/src/groups/goals/service.ts</code>、<code>packages/core/src/harness/host/scheduled-target.ts</code> 和 <code>packages/core/src/api/groups-scheduled-goals.test.ts</code> 核对。</p></template>
+</section>
+</main></div></div>
+
+<progress class="progress" id="progress" max="16" value="1" aria-label="课件进度"></progress>
+<nav class="nav" aria-label="课件导航">
+  <button id="prev" class="arrow-control" type="button" aria-label="上一页" disabled>←</button>
+  <div id="dots" class="dots" aria-label="按页跳转"></div>
+  <span id="count" class="count" aria-hidden="true">1 / 16</span>
+  <button id="next" class="arrow-control" type="button" aria-label="下一页">→</button>
+  <select id="page-select" class="page-select" aria-label="选择课件页"></select>
+  <button id="notes" type="button" title="讲解备注（N）">备注 N</button>
+  <button id="fullscreen" type="button" title="切换全屏（F）">全屏 F</button>
+</nav>
+<span id="announcement" class="sr" aria-live="polite"></span>
+
+<dialog id="notes-dialog" aria-labelledby="notes-title">
+  <header><h2 id="notes-title">讲解备注</h2><button type="button" data-close>关闭 Esc</button></header>
+  <div id="notes-content"></div>
+</dialog>
+<dialog id="report-dialog" aria-labelledby="report-title">
+  <header><h2 id="report-title">AI编程工具动态-核查稿.md</h2><button type="button" data-close>关闭 Esc</button></header>
+  <p>周报交付示意。以下条目、日期与来源编号均为教学数据。</p>
+  <h3>官方更新</h3><p>示例更新 A 对应来源 A「示例官方发布记录」。教学日期为 2026-11-16。</p>
+  <h3>工具生态</h3><p>示例集成 B 对应来源 B「示例第三方集成说明」。教学日期为 2026-11-18。</p>
+  <h3>核查记录</h3><p>本批教学范围为 2026-11-13 至 2026-11-19。待确认项为示例集成 B 的适用版本。</p>
+</dialog>
+<dialog id="source-dialog" aria-labelledby="source-title">
+  <header><h2 id="source-title">来源 A · 示例官方发布记录</h2><button type="button" data-close>关闭 Esc</button></header>
+  <p>示例更新 A，教学日期为 11 月 16 日。</p>
+  <p>追溯链：核查稿第一条 → 附件里的来源 A → 研究员查到的官方发布记录。</p>
+</dialog>
+
+<script>
+(() => {
+  const stage = document.querySelector('#stage');
+  const viewport = document.querySelector('#viewport');
+  const deck = document.querySelector('#deck');
+  const slides = [...deck.querySelectorAll('.slide')];
+  const titles = slides.map(slide => slide.querySelector('h1, h2').textContent);
+  const previous = document.querySelector('#prev');
+  const next = document.querySelector('#next');
+  const notes = document.querySelector('#notes-dialog');
+  const noteTitle = document.querySelector('#notes-title');
+  const noteContent = document.querySelector('#notes-content');
+  const pageSelect = document.querySelector('#page-select');
+  const progress = document.querySelector('#progress');
+  const pageCount = document.querySelector('#count');
+  const announcement = document.querySelector('#announcement');
+  const fullscreen = document.querySelector('#fullscreen');
+  const storageKey = 'ep12-agent-team-film-v13-diagrams-20261112';
+  let current = 0;
+  let touchStart = null;
+
+  const dots = slides.map((slide, index) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'dot';
+    button.setAttribute('aria-label', '第 ' + (index + 1) + ' 页：' + titles[index]);
+    button.title = titles[index];
+    button.addEventListener('click', () => show(index));
+    const option = document.createElement('option');
+    option.value = index;
+    option.textContent = (index + 1) + ' · ' + titles[index];
+    pageSelect.append(option);
+    return button;
+  });
+  document.querySelector('#dots').append(...dots);
+
+  try {
+    const saved = Number(localStorage.getItem(storageKey));
+    if (Number.isInteger(saved) && saved >= 0 && saved < slides.length) current = saved;
+  } catch {}
+
+  function resize() {
+    const scale = Math.min(stage.clientWidth / 1920, stage.clientHeight / 1080);
+    viewport.style.width = 1920 * scale + 'px';
+    viewport.style.height = 1080 * scale + 'px';
+    deck.style.transform = 'scale(' + scale + ')';
+  }
+
+  function show(index) {
+    if (!Number.isInteger(index)) return;
+    current = Math.max(0, Math.min(slides.length - 1, index));
+    slides.forEach((slide, position) => {
+      const active = position === current;
+      slide.classList.toggle('active', active);
+      slide.setAttribute('aria-hidden', String(!active));
+      if (active) dots[position].setAttribute('aria-current', 'step');
+      else dots[position].removeAttribute('aria-current');
+    });
+    previous.disabled = current === 0;
+    next.disabled = current === slides.length - 1;
+    pageSelect.value = current;
+    progress.value = current + 1;
+    pageCount.textContent = (current + 1) + ' / ' + slides.length;
+    announcement.textContent = '第 ' + (current + 1) + ' 页，' + titles[current];
+    try { localStorage.setItem(storageKey, String(current)); } catch {}
+  }
+
+  function toggleNotes() {
+    if (notes.open) {
+      notes.close();
+      return;
+    }
+    noteTitle.textContent = (current + 1) + ' · ' + titles[current];
+    noteContent.replaceChildren(slides[current].querySelector('.notes').content.cloneNode(true));
+    notes.showModal();
+  }
+
+  async function toggleFullscreen() {
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else await document.documentElement.requestFullscreen();
+    } catch {}
+  }
+
+  previous.addEventListener('click', () => show(current - 1));
+  next.addEventListener('click', () => show(current + 1));
+  pageSelect.addEventListener('change', () => show(Number(pageSelect.value)));
+  document.querySelector('#notes').addEventListener('click', toggleNotes);
+  fullscreen.addEventListener('click', toggleFullscreen);
+  document.addEventListener('fullscreenchange', () => {
+    fullscreen.textContent = document.fullscreenElement ? '退出 F' : '全屏 F';
+    resize();
+  });
+
+  const gateButtons = [...document.querySelectorAll('[data-gate]')];
+  gateButtons.forEach(button => button.addEventListener('click', () => {
+    gateButtons.forEach(item => {
+      const selected = item === button;
+      item.setAttribute('aria-pressed', String(selected));
+      document.getElementById(item.getAttribute('aria-controls')).hidden = !selected;
+    });
+  }));
+  document.querySelectorAll('[data-open]').forEach(button => {
+    button.addEventListener('click', () => document.getElementById(button.dataset.open).showModal());
+  });
+  document.querySelectorAll('[data-close]').forEach(button => {
+    button.addEventListener('click', () => button.closest('dialog').close());
+  });
+
+  const keys = {
+    ArrowLeft: () => show(current - 1),
+    ArrowUp: () => show(current - 1),
+    ArrowRight: () => show(current + 1),
+    ArrowDown: () => show(current + 1),
+    ' ': () => show(current + 1),
+    Home: () => show(0),
+    End: () => show(slides.length - 1),
+    f: toggleFullscreen,
+    n: toggleNotes,
+  };
+  document.addEventListener('keydown', event => {
+    if (event.altKey || event.metaKey || event.ctrlKey || event.isComposing) return;
+    const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
+    if (notes.open && key === 'n') {
+      event.preventDefault();
+      toggleNotes();
+      return;
+    }
+    if (document.querySelector('dialog[open]')) return;
+    if (event.target.closest?.('select') && key !== 'f' && key !== 'n') return;
+    if (key === ' ' && event.target.closest?.('button, a')) return;
+    if (!Object.hasOwn(keys, key)) return;
+    event.preventDefault();
+    keys[key]();
+  });
+
+  stage.addEventListener('touchstart', event => {
+    if (event.touches.length !== 1 || event.target.closest?.('button, a')) {
+      touchStart = null;
+      return;
+    }
+    const point = event.changedTouches[0];
+    touchStart = { x: point.clientX, y: point.clientY };
+  }, { passive: true });
+  stage.addEventListener('touchend', event => {
+    if (!touchStart) return;
+    const point = event.changedTouches[0];
+    const horizontal = point.clientX - touchStart.x;
+    const vertical = point.clientY - touchStart.y;
+    touchStart = null;
+    if (Math.abs(horizontal) > 50 && Math.abs(horizontal) > Math.abs(vertical)) {
+      show(current + (horizontal < 0 ? 1 : -1));
+    }
+  }, { passive: true });
+  stage.addEventListener('touchcancel', () => { touchStart = null; }, { passive: true });
+
+  new ResizeObserver(resize).observe(stage);
+  window.deckGo = show;
+  window.deckState = () => ({ slide: current + 1, total: slides.length });
+  resize();
+  show(current);
+})();
+</script>
+</body>
+</html>
